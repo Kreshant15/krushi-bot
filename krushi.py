@@ -12,7 +12,7 @@ GEMINI_API_KEY  = os.environ["KRUSHI_GEMINI_API_KEY"]
 ALLOWED_USER_ID = int(os.environ["KRUSHI_OWNER_ID"])   # only you
 
 genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel("gemini-1.5-flash")
+model = genai.GenerativeModel("gemini-3.1-flash-lite")
 
 # ─── PERSONALITY SYSTEM PROMPT ────────────────────────────────────────────────
 KRUSHI_PERSONA = """
