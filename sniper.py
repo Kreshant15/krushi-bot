@@ -15,7 +15,7 @@ DATABASE_URL    = os.environ["DATABASE_URL"]
 genai.configure(api_key=GEMINI_API_KEY)
 model = genai.GenerativeModel("gemini-3.1-flash-lite")
 
-PORTFOLIO_URL = "https://kreshrts-portfolio.vercel.app"
+PORTFOLIO_URL = "https://kreshant-portfolio.vercel.app"
 
 DESIGNER_SKILLS = """
 - Poster design & print
@@ -209,7 +209,7 @@ def send_discord_alert(entry, analysis):
     urgency  = analysis.get("urgency", "unknown").title()
 
     payload = {
-        "username":   "Client Sniper 🎯",
+        "username":   "Krushi",
         "embeds": [{
             "title":       f"{emoji} {entry['title'][:100]}",
             "url":         entry["link"],
@@ -238,7 +238,7 @@ def send_discord_alert(entry, analysis):
                 },
             ],
             "footer": {
-                "text": f"Client Sniper v2 • {datetime.now().strftime('%d %b %Y, %I:%M %p IST')}"
+                "text": f"Client Sniper • {datetime.now().strftime('%d %b %Y, %I:%M %p IST')}"
             }
         }]
     }
@@ -260,7 +260,7 @@ def send_summary(total_checked, total_sent, skipped_flags):
     color = 0x7C3AED if total_sent > 0 else 0x6B7280
 
     payload = {
-        "username": "Client Sniper 🎯",
+        "username": "Krushi",
         "embeds": [{
             "title":       "📋 Sniper Run Complete",
             "color":       color,
@@ -270,7 +270,7 @@ def send_summary(total_checked, total_sent, skipped_flags):
                 {"name": "📨 Alerts sent",           "value": str(total_sent),     "inline": True},
                 {"name": "🚫 Red flags skipped",     "value": str(skipped_flags),  "inline": True},
             ],
-            "footer": {"text": "Client Sniper v2 • running every 3 hours"}
+            "footer": {"text": "Client Sniper • running every 3 hours"}
         }]
     }
 
