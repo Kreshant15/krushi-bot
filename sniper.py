@@ -5,7 +5,8 @@ import feedparser
 import requests
 import psycopg2
 from datetime import datetime
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 
 # ─── CONFIG ───────────────────────────────────────────────────────────────────
 GEMINI_API_KEY  = os.environ["GEMINI_API_KEY"]
