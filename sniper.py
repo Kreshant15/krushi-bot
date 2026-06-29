@@ -13,7 +13,7 @@ DISCORD_WEBHOOK = os.environ["DISCORD_WEBHOOK_SNIPER"]
 DATABASE_URL    = os.environ["DATABASE_URL"]
 
 genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel("gemini-1.5-flash")
+model = genai.GenerativeModel("gemini-3.1-flash-lite")
 
 PORTFOLIO_URL = "https://kreshrts-portfolio.vercel.app"
 
