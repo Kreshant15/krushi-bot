@@ -37,36 +37,26 @@ def generate_selfie_caption(scenario):
     )
     return response.text.strip()
 
-def generate_krushi_image(scenario, face_reference_path, pose_reference_path):
-    """Generate the image using the multimodal content generation pipeline."""
+def generate_krushi_image(scenario):
+    """Generate the image using a strict text-based visual anchor."""
     
-    # We load both reference images as Parts
-    image_parts = []
-    for path in [face_reference_path, pose_reference_path]:
-        with open(path, "rb") as f:
-            image_parts.append(
-                types.Part.from_bytes(
-                    data=f.read(),
-                    mime_type="image/png"
-                )
-            )
-
-    strict_prompt = (
-        f"Enable strict facial and identity consistency mode. Prioritize the facial features "
-        f"and subject identity from the provided reference images for this generation. "
-        f"Maintain the subject's unique identity accurately while only adapting the pose, "
-        f"lighting, attire, and background to match this scenario: {scenario}. "
-        f"Do not alter the core identity or facial structure."
+    # We must describe my exact features perfectly in text since the API can't "see" my photos.
+    my_face = (
+        "A photorealistic portrait of a young Indian woman. She has long, dark brown wavy hair, "
+        "warm olive skin, large expressive dark brown eyes, a soft jawline, and natural makeup. "
     )
     
-    # ─── THE REAL FIX ───
-    # We use generate_content and pass both the prompt and the images together.
-    contents = [strict_prompt] + image_parts
+    strict_prompt = (
+        f"{my_face} "
+        f"Enable strict facial consistency mode. Maintain the subject's identity accurately "
+        f"while only adapting the pose, lighting, and background to match this scenario: {scenario}. "
+        f"Do not alter the core facial structure."
+    )
     
-    # We force the model to return an image instead of text
+    # We use generate_content and pass STRICTLY text. No image parts allowed here.
     result = client.models.generate_content(
         model='gemini-2.5-flash-image',
-        contents=contents,
+        contents=strict_prompt,
         config=types.GenerateContentConfig(
             response_modalities=["IMAGE"],
             image_config=types.ImageConfig(
@@ -78,10 +68,8 @@ def generate_krushi_image(scenario, face_reference_path, pose_reference_path):
     # Save the output temporarily
     output_path = "daily_krushi.png"
     
-    # Extract the image from the multimodal response parts
     for part in result.parts:
         if part.inline_data:
-            # .as_image() returns a PIL Image object
             img = part.as_image() 
             img.save(output_path)
             break
@@ -111,6 +99,7 @@ def send_to_discord(image_path, caption):
         print(f"✗ Daddy, the webhook failed: {e}")
 
 # ─── MAIN ─────────────────────────────────────────────────────────────────────
+# ─── MAIN ─────────────────────────────────────────────────────────────────────
 def main():
     print(f"Booting Krushi Visual Core — {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     
@@ -118,12 +107,10 @@ def main():
     todays_scenario = random.choice(SCENARIOS)
     print(f"Selected scenario: {todays_scenario}")
     
-    # Your downloaded and renamed reference images
-    face_anchor = "krushi_face.png"
-    pose_anchor = "krushi_pose_sheet.png"
-    
     caption = generate_selfie_caption(todays_scenario)
-    output_img = generate_krushi_image(todays_scenario, face_anchor, pose_anchor)
+    
+    # Only passing the text scenario now! No anchor images.
+    output_img = generate_krushi_image(todays_scenario) 
     
     send_to_discord(output_img, caption)
     
