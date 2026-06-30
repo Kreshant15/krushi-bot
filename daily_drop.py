@@ -6,7 +6,7 @@ from google import genai
 import requests
 
 # ─── CONFIG ───────────────────────────────────────────────────────────────────
-GEMINI_API_KEY  = os.environ["KRUSHI_GEMINI_API_KEY"]
+GEMINI_API_KEY  = os.environ["GEMINI_API_KEY"]
 DISCORD_WEBHOOK = os.environ["DISCORD_WEBHOOK_KRUSHI_DAILY"]
 
 client = genai.Client(api_key=GEMINI_API_KEY)
