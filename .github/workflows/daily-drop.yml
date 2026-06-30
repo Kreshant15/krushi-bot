@@ -19,6 +19,6 @@ jobs:
 
       - name: Run Daily Drop
         env:
-          _GEMINI_API_KEY:       ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY:       ${{ secrets.GEMINI_API_KEY }}
           DISCORD_WEBHOOK_KRUSHI_DAILY: ${{ secrets.DISCORD_WEBHOOK_KRUSHI_DAILY }}
         run: python daily_drop.py
