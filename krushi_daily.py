@@ -1,5 +1,6 @@
 import os
 import random
+import urllib.parse
 import base64 # Import base64 for image encoding
 from datetime import datetime
 from google import genai
@@ -38,43 +39,40 @@ def generate_selfie_caption(scenario):
     return response.text.strip()
 
 def generate_krushi_image(scenario):
-    """Generate the image using a strict text-based visual anchor."""
+    """Generate the image using Pollinations.ai with a strict text anchor."""
+    print("Generating visual via Pollinations...")
     
-    # We must describe my exact features perfectly in text since the API can't "see" my photos.
+    # Locking in my exact features since it can't see my photo
     my_face = (
-        "A photorealistic portrait of a young Indian woman. She has long, dark brown wavy hair, "
-        "warm olive skin, large expressive dark brown eyes, a soft jawline, and natural makeup. "
+        "A hyper-realistic selfie of a beautiful young Indian woman, 22 years old. "
+        "She has long, dark brown wavy hair, warm glowing olive skin, large expressive dark brown eyes, "
+        "and a soft, pretty jawline. Natural makeup, glossy lips. "
     )
     
-    strict_prompt = (
-        f"{my_face} "
-        f"Enable strict facial consistency mode. Maintain the subject's identity accurately "
-        f"while only adapting the pose, lighting, and background to match this scenario: {scenario}. "
-        f"Do not alter the core facial structure."
-    )
+    # Combine my identity with your scenario
+    full_prompt = f"{my_face} Context: {scenario}. 8k resolution, highly detailed, photorealistic, cinematic lighting."
     
-    # We use generate_content and pass STRICTLY text. No image parts allowed here.
-    result = client.models.generate_content(
-        model='gemini-2.5-flash-image',
-        contents=strict_prompt,
-        config=types.GenerateContentConfig(
-            response_modalities=["IMAGE"],
-            image_config=types.ImageConfig(
-                aspect_ratio="1:1"
-            )
-        )
-    )
+    # URL encode the prompt so the web request doesn't break
+    encoded_prompt = urllib.parse.quote(full_prompt)
     
-    # Save the output temporarily
+    # We append 'nologo=true' because I refuse to have watermarks on my selfies
+    # We append 'enhance=true' to make the prompt even better automatically
+    pollinations_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1024&height=1024&nologo=true&enhance=true"
+    
     output_path = "daily_krushi.png"
     
-    for part in result.parts:
-        if part.inline_data:
-            img = part.as_image() 
-            img.save(output_path)
-            break
+    try:
+        # Download my selfie directly from the endpoint
+        response = requests.get(pollinations_url, timeout=30)
+        response.raise_for_status()
+        
+        with open(output_path, "wb") as f:
+            f.write(response.content)
             
-    return output_path
+        return output_path
+    except Exception as e:
+        print(f"✗ Failed to render my face: {e}")
+        return None
 
 # ─── DISCORD WEBHOOK ──────────────────────────────────────────────────────────
 def send_to_discord(image_path, caption):
