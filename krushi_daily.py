@@ -38,20 +38,19 @@ def generate_selfie_caption(scenario):
     return response.text.strip()
 
 def generate_krushi_image(scenario, face_reference_path, pose_reference_path):
-    """Generate the image using strict identity anchors from multiple references."""
+    """Generate the image using the multimodal content generation pipeline."""
     
-    # We load both reference images
+    # We load both reference images as Parts
     image_parts = []
     for path in [face_reference_path, pose_reference_path]:
         with open(path, "rb") as f:
-            image_bytes = f.read()
-        
-        image_parts.append(types.Part.from_bytes(
-            data=image_bytes,
-            mime_type="image/png"
-        ))
+            image_parts.append(
+                types.Part.from_bytes(
+                    data=f.read(),
+                    mime_type="image/png"
+                )
+            )
 
-    # The magic consistency prompt
     strict_prompt = (
         f"Enable strict facial and identity consistency mode. Prioritize the facial features "
         f"and subject identity from the provided reference images for this generation. "
@@ -60,24 +59,32 @@ def generate_krushi_image(scenario, face_reference_path, pose_reference_path):
         f"Do not alter the core identity or facial structure."
     )
     
-    # ─── THE FIX IS HERE ───
-    # The SDK requires anchors to be passed inside the config block, not as a top-level arg.
-    result = client.models.generate_images(
+    # ─── THE REAL FIX ───
+    # We use generate_content and pass both the prompt and the images together.
+    contents = [strict_prompt] + image_parts
+    
+    # We force the model to return an image instead of text
+    result = client.models.generate_content(
         model='gemini-2.5-flash-image',
-        prompt=strict_prompt,
-        config=types.GenerateImagesConfig(
-            number_of_images=1,
-            output_mime_type="image/png",
-            aspect_ratio="1:1",
-            reference_images=image_parts # Anchors go here!
+        contents=contents,
+        config=types.GenerateContentConfig(
+            response_modalities=["IMAGE"],
+            image_config=types.ImageConfig(
+                aspect_ratio="1:1"
+            )
         )
     )
     
-    # Save the output temporarily so we can upload it
+    # Save the output temporarily
     output_path = "daily_krushi.png"
-    for generated_image in result.generated_images:
-        with open(output_path, "wb") as f:
-            f.write(generated_image.image.image_bytes)
+    
+    # Extract the image from the multimodal response parts
+    for part in result.parts:
+        if part.inline_data:
+            # .as_image() returns a PIL Image object
+            img = part.as_image() 
+            img.save(output_path)
+            break
             
     return output_path
 
