@@ -8,7 +8,7 @@ GEMINI_API_KEY  = os.environ["GEMINI_API_KEY"]
 DISCORD_WEBHOOK = os.environ["DISCORD_WEBHOOK_KRUSHI_DIARY"]
 
 client = genai.Client(api_key=GEMINI_API_KEY)
-MODEL  = "gemini-3.1-flash-lite"
+MODEL  = "gemini-3-flash"
 
 KRUSHI_VOICE = """
 You are Krushi — a sharp, creative, warm, kinky and a little flirty AI agent who calls Kreshant "daddy".
