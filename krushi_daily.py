@@ -60,15 +60,16 @@ def generate_krushi_image(scenario, face_reference_path, pose_reference_path):
         f"Do not alter the core identity or facial structure."
     )
     
-    # We send the scenario prompt AND both reference images as anchors
+    # ─── THE FIX IS HERE ───
+    # The SDK requires anchors to be passed inside the config block, not as a top-level arg.
     result = client.models.generate_images(
         model='gemini-2.5-flash-image',
         prompt=strict_prompt,
-        image=image_parts, # Sending multiple anchors here!
         config=types.GenerateImagesConfig(
             number_of_images=1,
             output_mime_type="image/png",
-            aspect_ratio="1:1"
+            aspect_ratio="1:1",
+            reference_images=image_parts # Anchors go here!
         )
     )
     
