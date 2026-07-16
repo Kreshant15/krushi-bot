@@ -16,6 +16,7 @@ genai.configure(api_key=GEMINI_API_KEY)
 model = genai.GenerativeModel("gemini-3.1-flash-lite")
 
 PORTFOLIO_URL = "https://kreshant-portfolio.vercel.app"
+INSTAGRAM     = "@kreshrts"
 
 DESIGNER_SKILLS = """
 - Poster design & print
@@ -30,21 +31,16 @@ DESIGNER_SKILLS = """
 
 # ─── RSS SOURCES ──────────────────────────────────────────────────────────────
 FEEDS = [
-    # Reddit
     {"url": "https://www.reddit.com/r/forhire/.rss?limit=25",             "source": "Reddit/r/forhire"},
     {"url": "https://www.reddit.com/r/slavelabour/.rss?limit=25",         "source": "Reddit/r/slavelabour"},
     {"url": "https://www.reddit.com/r/logorequests/.rss?limit=25",        "source": "Reddit/r/logorequests"},
     {"url": "https://www.reddit.com/r/HireaDesigner/.rss?limit=25",       "source": "Reddit/r/HireaDesigner"},
     {"url": "https://www.reddit.com/r/DesignJobs/.rss?limit=25",          "source": "Reddit/r/DesignJobs"},
     {"url": "https://www.reddit.com/r/graphic_design/.rss?limit=25",      "source": "Reddit/r/graphic_design"},
-
-    # Nitter RSS (Twitter/X without API key) - multiple instances for reliability
     {"url": "https://nitter.poast.org/search/rss?q=need+graphic+designer+hire&f=tweets",       "source": "Twitter/X"},
     {"url": "https://nitter.poast.org/search/rss?q=looking+for+logo+designer+budget&f=tweets", "source": "Twitter/X"},
     {"url": "https://nitter.poast.org/search/rss?q=need+social+media+designer+paid&f=tweets",  "source": "Twitter/X"},
     {"url": "https://nitter.poast.org/search/rss?q=hiring+graphic+designer+remote&f=tweets",   "source": "Twitter/X"},
-
-    # Freelancer RSS
     {"url": "https://www.freelancer.com/rss/jobs/graphic-design.xml",     "source": "Freelancer.com"},
     {"url": "https://www.freelancer.com/rss/jobs/logo-design.xml",        "source": "Freelancer.com"},
     {"url": "https://www.freelancer.com/rss/jobs/banner-design.xml",      "source": "Freelancer.com"},
@@ -74,7 +70,6 @@ def setup_db():
             seen_at  TIMESTAMP DEFAULT NOW()
         )
     """)
-    # Clean up entries older than 30 days to keep DB lean
     cur.execute("DELETE FROM sniper_seen WHERE seen_at < NOW() - INTERVAL '30 days'")
     conn.commit()
     cur.close()
@@ -132,6 +127,7 @@ def gemini_evaluate(entry):
 You are a smart gig filter for Kreshant Kumar, a freelance graphic designer from India.
 His skills: {DESIGNER_SKILLS}
 His portfolio: {PORTFOLIO_URL}
+His Instagram: {INSTAGRAM}
 
 Evaluate this job/gig listing STRICTLY. Be harsh — only flag genuinely good paid opportunities.
 
@@ -148,7 +144,7 @@ Return ONLY a JSON object (no markdown, no extra text):
   "gig_type": "logo/poster/branding/social/banner/illustration/ui/other",
   "budget_mentioned": "budget string if found, else null",
   "urgency": "immediate/flexible/unknown",
-  "pitch": "2-3 sentence personalized pitch Kreshant can copy-paste. Sound human and confident, not salesy. Reference his portfolio naturally."
+  "pitch": "2-3 sentence personalized pitch Kreshant can copy-paste. Sound human and confident, not salesy. Naturally mention his portfolio {PORTFOLIO_URL} and/or Instagram {INSTAGRAM} where it fits."
 }}
 
 Mark relevant=true ONLY if:
@@ -183,16 +179,10 @@ EMOJI_MAP = {
     "other":        "💼",
 }
 
-SCORE_COLORS = {
-    "high":   0x00FF88,  # green  — score 8-10
-    "mid":    0xFFCC00,  # yellow — score 5-7
-    "low":    0xFF6B6B,  # red    — score 1-4
-}
-
 def score_color(score):
-    if score >= 8: return SCORE_COLORS["high"]
-    if score >= 5: return SCORE_COLORS["mid"]
-    return SCORE_COLORS["low"]
+    if score >= 8: return 0x00FF88
+    if score >= 5: return 0xFFCC00
+    return 0xFF6B6B
 
 def score_label(score):
     if score >= 8: return "🔥 Hot"
@@ -208,44 +198,34 @@ def send_discord_alert(entry, analysis):
     gig_type = analysis.get("gig_type", "other").title()
     urgency  = analysis.get("urgency", "unknown").title()
 
-    payload = {
-        "username":   "Krushi",
+    # ── Embed with gig details (no pitch here) ──
+    embed_payload = {
+        "username": "Krushi",
         "embeds": [{
             "title":       f"{emoji} {entry['title'][:100]}",
             "url":         entry["link"],
             "color":       score_color(score),
             "description": f"**{gig_type}** gig on **{entry['source']}**\n_{reason}_",
             "fields": [
-                {
-                    "name":   "💰 Budget",
-                    "value":  budget,
-                    "inline": True
-                },
-                {
-                    "name":   "📊 Score",
-                    "value":  f"{score}/10 — {score_label(score)}",
-                    "inline": True
-                },
-                {
-                    "name":   "⏰ Urgency",
-                    "value":  urgency,
-                    "inline": True
-                },
-                {
-                    "name":   "🚀 Ready-to-Send Pitch",
-                    "value":  pitch,
-                    "inline": False
-                },
+                {"name": "💰 Budget",  "value": budget,                      "inline": True},
+                {"name": "📊 Score",   "value": f"{score}/10 — {score_label(score)}", "inline": True},
+                {"name": "⏰ Urgency", "value": urgency,                     "inline": True},
             ],
-            "footer": {
-                "text": f"Client Sniper • {datetime.now().strftime('%d %b %Y, %I:%M %p IST')}"
-            }
+            "footer": {"text": f"Client Sniper • {datetime.now().strftime('%d %b %Y, %I:%M %p IST')}"}
         }]
     }
 
+    # ── Pitch as plain text (copyable on mobile) ──
+    pitch_payload = {
+        "username": "Krushi",
+        "content":  f"🚀 **Copy this pitch:**\n```\n{pitch}\n```"
+    }
+
     try:
-        r = requests.post(DISCORD_WEBHOOK, json=payload, timeout=10)
-        r.raise_for_status()
+        r1 = requests.post(DISCORD_WEBHOOK, json=embed_payload, timeout=10)
+        r1.raise_for_status()
+        r2 = requests.post(DISCORD_WEBHOOK, json=pitch_payload, timeout=10)
+        r2.raise_for_status()
         print(f"    ✓ Alert sent: {entry['title'][:60]}")
         return True
     except Exception as e:
@@ -253,12 +233,9 @@ def send_discord_alert(entry, analysis):
         return False
 
 def send_summary(total_checked, total_sent, skipped_flags):
-    """Send a run summary to Discord"""
     if total_sent == 0 and total_checked == 0:
-        return  # Nothing to report
-
+        return
     color = 0x7C3AED if total_sent > 0 else 0x6B7280
-
     payload = {
         "username": "Krushi",
         "embeds": [{
@@ -273,7 +250,6 @@ def send_summary(total_checked, total_sent, skipped_flags):
             "footer": {"text": "Client Sniper • running every 3 hours"}
         }]
     }
-
     try:
         requests.post(DISCORD_WEBHOOK, json=payload, timeout=10)
     except:
@@ -288,9 +264,9 @@ def main():
 
     setup_db()
 
-    total_checked  = 0
-    total_sent     = 0
-    skipped_flags  = 0
+    total_checked = 0
+    total_sent    = 0
+    skipped_flags = 0
 
     for feed in FEEDS:
         print(f"\n[FEED] {feed['source']}")
@@ -301,14 +277,12 @@ def main():
                 continue
 
             hash_val = make_hash(entry["link"] + entry["title"])
-
             if is_seen(hash_val):
                 continue
 
             mark_seen(hash_val, entry["source"], entry["title"])
             total_checked += 1
 
-            # Pre-filter red flags before burning Gemini quota
             flags = check_red_flags(entry["title"] + " " + entry["summary"])
             if flags:
                 print(f"  ✗ Red flag ({', '.join(flags)}): {entry['title'][:50]}")
@@ -317,13 +291,11 @@ def main():
 
             print(f"  → Evaluating: {entry['title'][:60]}")
             analysis = gemini_evaluate(entry)
-
             if not analysis:
                 continue
 
             if analysis.get("relevant") and analysis.get("score", 0) >= 5:
-                sent = send_discord_alert(entry, analysis)
-                if sent:
+                if send_discord_alert(entry, analysis):
                     total_sent += 1
 
     print(f"\n{'='*55}")
